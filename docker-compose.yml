@@ -1,0 +1,18 @@
+version: "3.9"
+
+services:
+  captcha-tests:
+    build: .
+    container_name: captcha-tests
+    volumes:
+      - .:/app
+    command: pytest -q
+
+  captcha-app:
+    build: .
+    container_name: captcha-app
+    volumes:
+      - .:/app
+    stdin_open: true
+    tty: true
+    command: bash

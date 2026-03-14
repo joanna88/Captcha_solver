@@ -1,0 +1,39 @@
+{
+  "paths": {
+    "raw_dir": "data/raw",
+    "processed_dir": "data/processed",
+    "dataset_dir": "data/dataset",
+    "plots_dir": "plots",
+    "models_dir": "models",
+    "dataframe_path": "data/dataframe_all.csv",
+    "model_path": "models/model.keras",
+    "model_plot_path": "models/model_cnn.png",
+    "train_plot_path": "plots/train_accuracy.png",
+    "sample_plot_path": "plots/sample_train_prepare.png"
+  },
+  "captcha": {
+    "length": 5,
+    "width": 100,
+    "height": 50,
+    "characters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+    "default_num_images": 10000
+  },
+  "dataset": {
+    "train_test_size": 0.2,
+    "validation_size_from_holdout": 0.5,
+    "random_state": 42
+  },
+  "training": {
+    "filter1_size": 32,
+    "filter2_size": 64,
+    "filter1_shape": [3, 3],
+    "filter2_shape": [5, 5],
+    "maxpool_shape": [2, 2],
+    "dropout": 0.5,
+    "dense_units": 128,
+    "learning_rate": 0.01,
+    "batch_size": 32,
+    "epochs": 3,
+    "label_encoding": "sparse"
+  }
+}
