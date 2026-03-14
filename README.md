@@ -55,7 +55,7 @@ captcha_solver/
 
 ## Configuration
 
-Hard-coded constants were moved into `config.json`.
+Hard-coded constants are specified in `config.json`.
 
 The file stores:
 - dataset paths,
