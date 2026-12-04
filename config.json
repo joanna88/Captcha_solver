@@ -24,16 +24,16 @@
     "random_state": 42
   },
   "training": {
-    "filter1_size": 32,
-    "filter2_size": 64,
-    "filter1_shape": [3, 3],
-    "filter2_shape": [5, 5],
-    "maxpool_shape": [2, 2],
+    "conv_blocks": [
+      {"filters": 32, "kernel": [3, 3], "pool": [2, 2]},
+      {"filters": 64, "kernel": [3, 3], "pool": [2, 2]},
+      {"filters": 128, "kernel": [3, 3], "pool": [1, 2]}
+    ],
     "dropout": 0.5,
     "dense_units": 128,
-    "learning_rate": 0.01,
+    "learning_rate": 0.001,
     "batch_size": 32,
-    "epochs": 3,
+    "epochs": 30,
     "label_encoding": "sparse"
   }
 }

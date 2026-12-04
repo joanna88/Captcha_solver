@@ -8,7 +8,7 @@ import argparse
 import matplotlib.pyplot as plt
 import numpy as np
 import tensorflow as tf
-from keras.layers import Conv2D, Dense, Dropout, Input, MaxPooling2D, Reshape
+from keras.layers import BatchNormalization, Conv2D, Dense, Dropout, Input, MaxPooling2D, Reshape
 from keras.models import Model
 from keras.optimizers import Adam
 
@@ -23,11 +23,7 @@ DEFAULT_TRAINING = DEFAULT_CONFIG["training"]
 IMG_WIDTH = DEFAULT_CAPTCHA["width"]
 IMG_HEIGHT = DEFAULT_CAPTCHA["height"]
 INPUT_SHAPE = (IMG_WIDTH, IMG_HEIGHT, 1)
-FILTER1_SIZE = DEFAULT_TRAINING["filter1_size"]
-FILTER2_SIZE = DEFAULT_TRAINING["filter2_size"]
-FILTER1_SHAPE = tuple(DEFAULT_TRAINING["filter1_shape"])
-FILTER2_SHAPE = tuple(DEFAULT_TRAINING["filter2_shape"])
-MAXPOOL_SHAPE = tuple(DEFAULT_TRAINING["maxpool_shape"])
+CONV_BLOCKS = DEFAULT_TRAINING["conv_blocks"]
 DROPOUT_VAL = DEFAULT_TRAINING["dropout"]
 FULLY_CONNECT_NUM = DEFAULT_TRAINING["dense_units"]
 NUM_CHARS = len(DEFAULT_CAPTCHA["characters"])
@@ -51,14 +47,22 @@ def build_model(out_model_plot=Path(DEFAULT_PATHS["model_plot_path"]), label_enc
     loss_metric, train_metrics = get_training_settings(label_encoding)
 
     input_layer = Input(shape=INPUT_SHAPE, dtype="float32")
-    x = Conv2D(filters=FILTER1_SIZE, kernel_size=FILTER1_SHAPE, padding="same", activation="relu")(input_layer)
-    x = Conv2D(filters=FILTER2_SIZE, kernel_size=FILTER2_SHAPE, padding="same", activation="relu")(x)
-    x = MaxPooling2D(pool_size=MAXPOOL_SHAPE)(x)
-    x = Dropout(DROPOUT_VAL)(x)
+    x = input_layer
+    for block in CONV_BLOCKS:
+        x = Conv2D(filters=block["filters"], kernel_size=tuple(block["kernel"]), padding="same", activation="relu")(x)
+        x = BatchNormalization()(x)
+        x = MaxPooling2D(pool_size=tuple(block["pool"]))(x)
 
-    size_target = int((x.shape[1] * x.shape[2] * x.shape[3]) / LABEL_SIZE)
+    # The first axis is the image width, so splitting it into LABEL_SIZE equal parts
+    # gives each character position its own vertical strip of the feature map.
+    if x.shape[1] % LABEL_SIZE != 0:
+        raise ValueError(f"Feature map width {x.shape[1]} is not divisible by CAPTCHA length {LABEL_SIZE}; "
+                         "adjust the pool sizes in config.json")
+    size_target = (x.shape[1] // LABEL_SIZE) * x.shape[2] * x.shape[3]
     x = Reshape(target_shape=(LABEL_SIZE, size_target))(x)
+    x = Dropout(DROPOUT_VAL)(x)
     x = Dense(FULLY_CONNECT_NUM, activation="relu")(x)
+    x = Dropout(DROPOUT_VAL)(x)
     output_layer = Dense(NUM_CHARS, activation="softmax")(x)
 
     model = Model(inputs=input_layer, outputs=output_layer, name="model_CNN_CAPTCHA")
@@ -83,12 +87,26 @@ def build_model(out_model_plot=Path(DEFAULT_PATHS["model_plot_path"]), label_enc
     return model
 
 
-def get_callback(checkpoint_path):
-    """Create a ``ModelCheckpoint`` callback."""
+def get_callbacks(checkpoint_path, monitor, patience=5):
+    """Create callbacks that keep the best model and stop when it stops improving.
+
+    :param checkpoint_path: Path
+        where the best model is saved
+    :param monitor: str
+        validation metric to watch, e.g. ``val_sparse_categorical_accuracy``
+    :param patience: int
+        epochs without improvement before training stops
+    """
 
     checkpoint_path = Path(checkpoint_path)
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-    return tf.keras.callbacks.ModelCheckpoint(filepath=str(checkpoint_path), verbose=1)
+    checkpoint = tf.keras.callbacks.ModelCheckpoint(
+        filepath=str(checkpoint_path), monitor=monitor, mode="max", save_best_only=True, verbose=1
+    )
+    early_stopping = tf.keras.callbacks.EarlyStopping(
+        monitor=monitor, mode="max", patience=patience, restore_best_weights=True, verbose=1
+    )
+    return [checkpoint, early_stopping]
 
 
 def plot_metrics(result_history, metric, output_path):
@@ -150,7 +168,7 @@ def main():
 
     loss_metric, train_metrics = get_training_settings(args.label_encoding)
     model = build_model(args.model_plot_path, label_encoding=args.label_encoding)
-    cp_callback = get_callback(args.model_path)
+    callbacks = get_callbacks(args.model_path, monitor="val_" + train_metrics[0])
     train_result = model.fit(
         X_train,
         y_train,
@@ -158,7 +176,7 @@ def main():
         batch_size=args.batch_size,
         validation_data=(X_val, y_val),
         shuffle=True,
-        callbacks=[cp_callback],
+        callbacks=callbacks,
     )
 
     plot_metrics(train_result, train_metrics[0], args.plot_path)
