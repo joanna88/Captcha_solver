@@ -1,5 +1,7 @@
 import argparse
+
 import numpy as np
+import pytest
 
 from utils.create_dataset import get_captcha_image
 from solver import get_prediction, input_file
@@ -8,7 +10,7 @@ from solver import get_prediction, input_file
 class DummyModel:
     def predict(self, image, verbose=0):
         result = np.zeros((1, 5, 36), dtype=float)
-        for position, index in enumerate([10, 11, 12, 13, 14]):
+        for position, index in enumerate([0, 1, 2, 3, 4]):  # indices of A-E in the character set
             result[0, position, index] = 1.0
         return result
 
@@ -21,11 +23,8 @@ def test_input_file_returns_path(tmp_path):
 
 
 def test_input_file_raises_for_missing_file(tmp_path):
-    try:
+    with pytest.raises(argparse.ArgumentTypeError):
         input_file(tmp_path / "missing.txt")
-        assert False
-    except argparse.ArgumentTypeError:
-        assert True
 
 
 def test_get_prediction_returns_string(tmp_path):
